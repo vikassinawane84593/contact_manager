@@ -1,6 +1,13 @@
+
+import 'package:equatable/equatable.dart';
 import '../../data/models/contact_model.dart';
 
-abstract class ContactsState {}
+abstract class ContactsState extends Equatable {
+  const ContactsState();
+
+  @override
+  List<Object?> get props => [];
+}
 
 class ContactsInitial extends ContactsState {}
 
@@ -11,15 +18,25 @@ class ContactsLoaded extends ContactsState {
   final bool hasMore;
   final bool isLoadingMore;
 
-  ContactsLoaded({
+  const ContactsLoaded({
     required this.contacts,
-    this.hasMore = true,
+    required this.hasMore,
     this.isLoadingMore = false,
   });
+
+  @override
+  List<Object?> get props => [
+    contacts,
+    hasMore,
+    isLoadingMore,
+  ];
 }
 
 class ContactsError extends ContactsState {
   final String message;
 
-  ContactsError(this.message);
+  const ContactsError(this.message);
+
+  @override
+  List<Object?> get props => [message];
 }

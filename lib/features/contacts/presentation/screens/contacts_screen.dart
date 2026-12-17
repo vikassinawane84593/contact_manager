@@ -28,6 +28,7 @@ class ContactsView extends StatefulWidget {
 
 class _ContactsViewState extends State<ContactsView> {
   late final ScrollController _scrollController;
+  late final TextEditingController _searchController;
 
   @override
   void initState() {
@@ -35,22 +36,31 @@ class _ContactsViewState extends State<ContactsView> {
 
     _scrollController = ScrollController();
     _scrollController.addListener(_onScroll);
+
+    _searchController = TextEditingController();
   }
 
   void _onScroll() {
-    if (!_scrollController.hasClients) return;
+    if (! _scrollController.hasClients) return;
 
     final position = _scrollController.position;
 
     if (position.pixels >= position.maxScrollExtent - 200) {
-      context.read<ContactsBloc>().add(LoadMoreContacts());
+      if (_searchController.text.isEmpty) {
+        context.read<ContactsBloc>().add(LoadMoreContacts());
+      }
     }
+  }
+
+  void _onSearchChanged(String value) {
+    context.read<ContactsBloc>().add(SearchContacts(value.trim()));
   }
 
   @override
   void dispose() {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -63,107 +73,132 @@ class _ContactsViewState extends State<ContactsView> {
         foregroundColor: Colors.white,
       ),
 
-      body: BlocBuilder<ContactsBloc, ContactsState>(
-        builder: (context, state) {
-
-          if (state is ContactsLoading) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-
-          if (state is ContactsError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(state.message),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: () {
-                      context.read<ContactsBloc>().add(LoadContacts());
-                    },
-                    child: const Text('Retry'),
-                  ),
-                ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                hintText: 'Search name or email',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    _searchController.clear();
+                    context.read<ContactsBloc>().add(LoadContacts());
+                  },
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-            );
-          }
+            ),
+          ),
 
-          if (state is ContactsLoaded) {
+          Expanded(
+            child: BlocBuilder<ContactsBloc, ContactsState>(
+              builder: (context, state) {
+                if (state is ContactsLoading) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
 
-            if (state.contacts.isEmpty) {
-              return const Center(
-                child: Text('No contacts found'),
-              );
-            }
+                if (state is ContactsError) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(state.message),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () {
+                            context.read<ContactsBloc>().add(LoadContacts());
+                          },
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
 
-            return RefreshIndicator(
-              onRefresh: () async {
-                final bloc = context.read<ContactsBloc>();
-
-                final future = bloc.stream.firstWhere(
-                      (newState) =>
-                  newState is ContactsLoaded ||
-                      newState is ContactsError,
-                );
-
-                bloc.add(LoadContacts());
-
-                await future;
-              },
-
-              child: ListView.builder(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-
-                itemCount: state.contacts.length +
-                    (state.isLoadingMore ? 1 : 0),
-
-                itemBuilder: (context, index) {
-
-                  if (index == state.contacts.length) {
-                    return const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Center(
-                        child: CircularProgressIndicator(),
-                      ),
+                if (state is ContactsLoaded) {
+                  if (state.contacts.isEmpty) {
+                    return const Center(
+                      child: Text('No contacts found'),
                     );
                   }
 
-                  final contact = state.contacts[index];
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      final bloc = context.read<ContactsBloc>();
 
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundImage: contact.image.isNotEmpty
-                          ? NetworkImage(contact.image)
-                          : null,
-                      child: contact.image.isEmpty
-                          ? const Icon(Icons.person)
-                          : null,
+                      final future = bloc.stream.firstWhere(
+                            (newState) =>
+                        newState is ContactsLoaded ||
+                            newState is ContactsError,
+                      );
+
+                      bloc.add(LoadContacts());
+
+                      await future;
+                    },
+
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+
+                      itemCount: state.contacts.length +
+                          (state.isLoadingMore ? 1 : 0),
+
+                      itemBuilder: (context, index) {
+                        if (index == state.contacts.length) {
+                          return const Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          );
+                        }
+
+                        final contact = state.contacts[index];
+
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundImage: contact.image.isNotEmpty
+                                ? NetworkImage(contact.image)
+                                : null,
+                            child: contact.image.isEmpty
+                                ? const Icon(Icons.person)
+                                : null,
+                          ),
+
+                          title: Text(
+                            contact.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+
+                          subtitle: Text(
+                            '${contact.email}\n${contact.phone}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+
+                          isThreeLine: true,
+                        );
+                      },
                     ),
-
-                    title: Text(
-                      contact.fullName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-
-                    subtitle: Text(
-                      '${contact.email}\n${contact.phone}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-
-                    isThreeLine: true,
                   );
-                },
-              ),
-            );
-          }
+                }
 
-          return const SizedBox();
-        },
+                return const SizedBox();
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
