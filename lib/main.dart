@@ -1,18 +1,22 @@
+
 import 'package:contact_manager/core/di/njection.dart';
 import 'package:contact_manager/features/contacts/presentation/screens/contacts_screen.dart';
+import 'package:contact_manager/features/contacts/data/services/connectivity_sync_service.dart';
+
 import 'package:flutter/material.dart';
-import 'package:hive/hive.dart';
-import 'package:hive_flutter/adapters.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
-
-
-void main() async{
-  setupDependencies();
-
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Hive local database
   await Hive.initFlutter();
+
+  // Initialize Dependency Injection
+  setupDependencies();
+
+  // Start automatic internet sync
+  getIt<ConnectivitySyncService>().startListening();
 
   runApp(const MyApp());
 }

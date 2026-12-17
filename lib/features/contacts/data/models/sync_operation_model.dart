@@ -7,7 +7,7 @@ class SyncOperationModel {
   final String status;
   final int retryCount;
 
-  SyncOperationModel({
+  const SyncOperationModel({
     required this.operationId,
     required this.operationType,
     required this.contactId,
@@ -15,6 +15,20 @@ class SyncOperationModel {
     this.status = 'pending',
     this.retryCount = 0,
   });
+
+  SyncOperationModel copyWith({
+    String? status,
+    int? retryCount,
+  }) {
+    return SyncOperationModel(
+      operationId: operationId,
+      operationType: operationType,
+      contactId: contactId,
+      data: data,
+      status: status ?? this.status,
+      retryCount: retryCount ?? this.retryCount,
+    );
+  }
 
   Map<String, dynamic> toJson() {
     return {
@@ -29,10 +43,10 @@ class SyncOperationModel {
 
   factory SyncOperationModel.fromJson(Map<String, dynamic> json) {
     return SyncOperationModel(
-      operationId: json['operationId'],
-      operationType: json['operationType'],
-      contactId: json['contactId'],
-      data: Map<String, dynamic>.from(json['data']),
+      operationId: json['operationId'] ?? '',
+      operationType: json['operationType'] ?? '',
+      contactId: json['contactId'] ?? 0,
+      data: Map<String, dynamic>.from(json['data'] ?? {}),
       status: json['status'] ?? 'pending',
       retryCount: json['retryCount'] ?? 0,
     );

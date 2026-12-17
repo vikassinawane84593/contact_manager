@@ -1,18 +1,20 @@
 
-import 'package:contact_manager/features/contacts/data/datasources/contacts_local_datasource.dart';
 import 'package:contact_manager/features/contacts/data/datasources/contacts_remote_datasource.dart';
+import 'package:contact_manager/features/contacts/data/datasources/contacts_local_datasource.dart';
+import 'package:contact_manager/features/contacts/data/datasources/sync_queue_datasource.dart';
 import 'package:contact_manager/features/contacts/data/models/contact_model.dart';
-
-
-import '../../domain/repositories/contacts_repository.dart';
+import 'package:contact_manager/features/contacts/data/models/sync_operation_model.dart';
+import 'package:contact_manager/features/contacts/domain/repositories/contacts_repository.dart';
 
 class ContactsRepositoryImpl implements ContactsRepository {
   final ContactsRemoteDatasource remoteDatasource;
   final ContactsLocalDatasource localDatasource;
+  final SyncQueueDatasource syncQueueDatasource;
 
   ContactsRepositoryImpl(
       this.remoteDatasource,
       this.localDatasource,
+      this.syncQueueDatasource,
       );
 
   @override
@@ -32,7 +34,7 @@ class ContactsRepositoryImpl implements ContactsRepository {
 
       return contacts;
     } catch (e) {
-      return await localDatasource.getContacts();
+      return localDatasource.getContacts();
     }
   }
 
@@ -44,8 +46,10 @@ class ContactsRepositoryImpl implements ContactsRepository {
       final contacts = await localDatasource.getContacts();
 
       return contacts.where((contact) {
-        return contact.fullName.toLowerCase().contains(query.toLowerCase()) ||
-            contact.email.toLowerCase().contains(query.toLowerCase());
+        final search = query.toLowerCase();
+
+        return contact.fullName.toLowerCase().contains(search) ||
+            contact.email.toLowerCase().contains(search);
       }).toList();
     }
   }
@@ -53,15 +57,42 @@ class ContactsRepositoryImpl implements ContactsRepository {
   @override
   Future<void> addContact(ContactModel contact) async {
     await localDatasource.addContact(contact);
+
+    await syncQueueDatasource.addOperation(
+      SyncOperationModel(
+        operationId: DateTime.now().microsecondsSinceEpoch.toString(),
+        operationType: 'add',
+        contactId: contact.id,
+        data: contact.toJson(),
+      ),
+    );
   }
 
   @override
   Future<void> updateContact(ContactModel contact) async {
     await localDatasource.updateContact(contact);
+
+    await syncQueueDatasource.addOperation(
+      SyncOperationModel(
+        operationId: DateTime.now().microsecondsSinceEpoch.toString(),
+        operationType: 'update',
+        contactId: contact.id,
+        data: contact.toJson(),
+      ),
+    );
   }
 
   @override
   Future<void> deleteContact(int id) async {
     await localDatasource.deleteContact(id);
+
+    await syncQueueDatasource.addOperation(
+      SyncOperationModel(
+        operationId: DateTime.now().microsecondsSinceEpoch.toString(),
+        operationType: 'delete',
+        contactId: id,
+        data: {'id': id},
+      ),
+    );
   }
 }
