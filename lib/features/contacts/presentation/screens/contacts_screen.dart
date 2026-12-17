@@ -1,11 +1,14 @@
 
 import 'package:contact_manager/core/di/njection.dart';
 import 'package:contact_manager/features/contacts/presentation/bloc/contacts_block.dart';
+import 'package:contact_manager/features/contacts/presentation/screens/contact_detail.dart';
+import 'package:contact_manager/features/contacts/presentation/screens/contact_form_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../bloc/contacts_event.dart';
 import '../bloc/contacts_state.dart';
+
 
 class ContactsPage extends StatelessWidget {
   const ContactsPage({super.key});
@@ -41,7 +44,7 @@ class _ContactsViewState extends State<ContactsView> {
   }
 
   void _onScroll() {
-    if (! _scrollController.hasClients) return;
+    if (!_scrollController.hasClients) return;
 
     final position = _scrollController.position;
 
@@ -54,6 +57,25 @@ class _ContactsViewState extends State<ContactsView> {
 
   void _onSearchChanged(String value) {
     context.read<ContactsBloc>().add(SearchContacts(value.trim()));
+  }
+
+  Future<void> _addContact() async {
+    final contact = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ContactFormPage(),
+      ),
+    );
+
+    if (!mounted) return;
+
+    if (contact != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Contact form submitted'),
+        ),
+      );
+    }
   }
 
   @override
@@ -71,8 +93,13 @@ class _ContactsViewState extends State<ContactsView> {
         title: const Text('Contacts Manager'),
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: _addContact,
+          ),
+        ],
       ),
-
       body: Column(
         children: [
           Padding(
@@ -96,7 +123,6 @@ class _ContactsViewState extends State<ContactsView> {
               ),
             ),
           ),
-
           Expanded(
             child: BlocBuilder<ContactsBloc, ContactsState>(
               builder: (context, state) {
@@ -145,14 +171,11 @@ class _ContactsViewState extends State<ContactsView> {
 
                       await future;
                     },
-
                     child: ListView.builder(
                       controller: _scrollController,
                       physics: const AlwaysScrollableScrollPhysics(),
-
                       itemCount: state.contacts.length +
                           (state.isLoadingMore ? 1 : 0),
-
                       itemBuilder: (context, index) {
                         if (index == state.contacts.length) {
                           return const Padding(
@@ -174,20 +197,27 @@ class _ContactsViewState extends State<ContactsView> {
                                 ? const Icon(Icons.person)
                                 : null,
                           ),
-
                           title: Text(
                             contact.fullName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-
                           subtitle: Text(
                             '${contact.email}\n${contact.phone}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-
                           isThreeLine: true,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ContactDetailsPage(
+                                  contact: contact,
+                                ),
+                              ),
+                            );
+                          },
                         );
                       },
                     ),

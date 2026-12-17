@@ -1,5 +1,6 @@
 
 import 'package:equatable/equatable.dart';
+
 import '../../data/models/contact_model.dart';
 
 abstract class ContactsState extends Equatable {
