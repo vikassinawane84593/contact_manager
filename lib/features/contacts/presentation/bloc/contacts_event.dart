@@ -1,6 +1,5 @@
 
 import 'package:equatable/equatable.dart';
-
 import '../../data/models/contact_model.dart';
 
 abstract class ContactsEvent extends Equatable {
@@ -10,13 +9,10 @@ abstract class ContactsEvent extends Equatable {
   List<Object?> get props => [];
 }
 
-// Load contacts
 class LoadContacts extends ContactsEvent {}
 
-// Load more contacts
 class LoadMoreContacts extends ContactsEvent {}
 
-// Search contacts
 class SearchContacts extends ContactsEvent {
   final String query;
 
@@ -26,7 +22,6 @@ class SearchContacts extends ContactsEvent {
   List<Object?> get props => [query];
 }
 
-// Add contact
 class AddContact extends ContactsEvent {
   final ContactModel contact;
 
@@ -34,4 +29,22 @@ class AddContact extends ContactsEvent {
 
   @override
   List<Object?> get props => [contact];
+}
+
+class UpdateContact extends ContactsEvent {
+  final ContactModel contact;
+
+  const UpdateContact(this.contact);
+
+  @override
+  List<Object?> get props => [contact];
+}
+
+class DeleteContact extends ContactsEvent {
+  final int id;
+
+  const DeleteContact(this.id);
+
+  @override
+  List<Object?> get props => [id];
 }

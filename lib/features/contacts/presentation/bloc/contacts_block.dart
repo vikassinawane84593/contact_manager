@@ -1,8 +1,7 @@
 
-import 'dart:async';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../data/models/contact_model.dart';
 import '../../domain/repositories/contacts_repository.dart';
 import 'contacts_event.dart';
 import 'contacts_state.dart';
@@ -10,127 +9,136 @@ import 'contacts_state.dart';
 class ContactsBloc extends Bloc<ContactsEvent, ContactsState> {
   final ContactsRepository repository;
 
-  static const int pageSize = 10;
-
-  int skip = 0;
-
-  Timer? _debounceTimer;
+  int currentPage = 0;
+  final int pageSize = 10;
 
   ContactsBloc(this.repository) : super(ContactsInitial()) {
-    // Load contacts
-    on<LoadContacts>((event, emit) async {
-      emit(ContactsLoading());
+    on<LoadContacts>(_onLoadContacts);
+    on<LoadMoreContacts>(_onLoadMoreContacts);
+    on<SearchContacts>(_onSearchContacts);
+    on<AddContact>(_onAddContact);
+  }
 
-      try {
-        skip = 0;
+  // Load Contacts
+  Future<void> _onLoadContacts(
+      LoadContacts event,
+      Emitter<ContactsState> emit,
+      ) async {
+    emit(ContactsLoading());
 
-        final contacts = await repository.getContacts(
-          limit: pageSize,
-          skip: skip,
-        );
+    try {
+      currentPage = 0;
 
-        skip = contacts.length;
+      final contacts = await repository.getContacts(
+        limit: pageSize,
+        skip: 0,
+      );
 
-        emit(ContactsLoaded(
+      emit(
+        ContactsLoaded(
           contacts: contacts,
           hasMore: contacts.length == pageSize,
-        ));
-      } catch (e) {
-        emit(ContactsError(e.toString()));
-      }
-    });
+        ),
+      );
+    } catch (e) {
+      emit(ContactsError(e.toString()));
+    }
+  }
 
-    // Load more contacts
-    on<LoadMoreContacts>((event, emit) async {
-      if (state is! ContactsLoaded) return;
+  // Load More Contacts (Pagination)
+  Future<void> _onLoadMoreContacts(
+      LoadMoreContacts event,
+      Emitter<ContactsState> emit,
+      ) async {
+    if (state is! ContactsLoaded) return;
 
-      final currentState = state as ContactsLoaded;
+    final currentState = state as ContactsLoaded;
 
-      if (!currentState.hasMore || currentState.isLoadingMore) {
-        return;
-      }
+    if (!currentState.hasMore || currentState.isLoadingMore) {
+      return;
+    }
 
-      emit(ContactsLoaded(
+    emit(
+      ContactsLoaded(
         contacts: currentState.contacts,
         hasMore: currentState.hasMore,
         isLoadingMore: true,
-      ));
+      ),
+    );
 
-      try {
-        final newContacts = await repository.getContacts(
-          limit: pageSize,
-          skip: skip,
-        );
+    try {
+      currentPage++;
 
-        skip += newContacts.length;
+      final newContacts = await repository.getContacts(
+        limit: pageSize,
+        skip: currentPage * pageSize,
+      );
 
-        emit(ContactsLoaded(
+      emit(
+        ContactsLoaded(
           contacts: [
             ...currentState.contacts,
             ...newContacts,
           ],
           hasMore: newContacts.length == pageSize,
-        ));
-      } catch (e) {
-        emit(ContactsLoaded(
+        ),
+      );
+    } catch (e) {
+      currentPage--;
+
+      emit(
+        ContactsLoaded(
           contacts: currentState.contacts,
           hasMore: currentState.hasMore,
-        ));
-      }
-    });
-
-    // Search contacts
-    on<SearchContacts>((event, emit) async {
-      _debounceTimer?.cancel();
-
-      final completer = Completer<void>();
-
-      _debounceTimer = Timer(
-        const Duration(milliseconds: 400),
-            () async {
-          try {
-            emit(ContactsLoading());
-
-            final results = await repository.searchContacts(
-              event.query,
-            );
-
-            emit(ContactsLoaded(
-              contacts: results,
-              hasMore: false,
-            ));
-          } catch (e) {
-            emit(ContactsError(e.toString()));
-          }
-
-          completer.complete();
-        },
+        ),
       );
+    }
+  }
 
-      await completer.future;
-    });
+  // Search Contacts
+  Future<void> _onSearchContacts(
+      SearchContacts event,
+      Emitter<ContactsState> emit,
+      ) async {
+    emit(ContactsLoading());
 
-    // Add contact
-    on<AddContact>((event, emit) {
+    try {
+      final contacts = await repository.searchContacts(event.query);
+
+      emit(
+        ContactsLoaded(
+          contacts: contacts,
+          hasMore: false,
+        ),
+      );
+    } catch (e) {
+      emit(ContactsError(e.toString()));
+    }
+  }
+
+  // Add Contact and Save in Hive
+  Future<void> _onAddContact(
+      AddContact event,
+      Emitter<ContactsState> emit,
+      ) async {
+    try {
+      await repository.addContact(event.contact);
+
       if (state is ContactsLoaded) {
         final currentState = state as ContactsLoaded;
 
-        final updatedContacts = [
-          event.contact,
-          ...currentState.contacts,
-        ];
-
-        emit(ContactsLoaded(
-          contacts: updatedContacts,
-          hasMore: currentState.hasMore,
-        ));
+        emit(
+          ContactsLoaded(
+            contacts: [
+              event.contact,
+              ...currentState.contacts,
+            ],
+            hasMore: currentState.hasMore,
+          ),
+        );
       }
-    });
-  }
-
-  @override
-  Future<void> close() {
-    _debounceTimer?.cancel();
-    return super.close();
+    } catch (e) {
+      emit(ContactsError('Contact save failed: $e'));
+    }
   }
 }
