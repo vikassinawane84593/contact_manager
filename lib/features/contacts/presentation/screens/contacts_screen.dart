@@ -208,8 +208,8 @@ class _ContactsViewState extends State<ContactsView> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           isThreeLine: true,
-                          onTap: () {
-                            Navigator.push(
+                          onTap: () async {
+                            await Navigator.push(
                               context,
                               MaterialPageRoute(
                                 builder: (_) => ContactDetailsPage(
@@ -217,6 +217,10 @@ class _ContactsViewState extends State<ContactsView> {
                                 ),
                               ),
                             );
+
+                            if (!context.mounted) return;
+
+                            context.read<ContactsBloc>().add(LoadContacts());
                           },
                         );
                       },

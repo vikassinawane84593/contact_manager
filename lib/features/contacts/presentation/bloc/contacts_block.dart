@@ -17,6 +17,8 @@ class ContactsBloc extends Bloc<ContactsEvent, ContactsState> {
     on<LoadMoreContacts>(_onLoadMoreContacts);
     on<SearchContacts>(_onSearchContacts);
     on<AddContact>(_onAddContact);
+    on<UpdateContact>(_onUpdateContact);
+    on<DeleteContact>(_onDeleteContact);
   }
 
   // Load Contacts
@@ -45,7 +47,7 @@ class ContactsBloc extends Bloc<ContactsEvent, ContactsState> {
     }
   }
 
-  // Load More Contacts (Pagination)
+  // Load More Contacts
   Future<void> _onLoadMoreContacts(
       LoadMoreContacts event,
       Emitter<ContactsState> emit,
@@ -100,8 +102,6 @@ class ContactsBloc extends Bloc<ContactsEvent, ContactsState> {
       SearchContacts event,
       Emitter<ContactsState> emit,
       ) async {
-    emit(ContactsLoading());
-
     try {
       final contacts = await repository.searchContacts(event.query);
 
@@ -116,7 +116,7 @@ class ContactsBloc extends Bloc<ContactsEvent, ContactsState> {
     }
   }
 
-  // Add Contact and Save in Hive
+  // Add Contact
   Future<void> _onAddContact(
       AddContact event,
       Emitter<ContactsState> emit,
@@ -124,21 +124,82 @@ class ContactsBloc extends Bloc<ContactsEvent, ContactsState> {
     try {
       await repository.addContact(event.contact);
 
-      if (state is ContactsLoaded) {
-        final currentState = state as ContactsLoaded;
+      final List<ContactModel> currentContacts =
+      state is ContactsLoaded
+          ? (state as ContactsLoaded).contacts
+          : <ContactModel>[];
 
-        emit(
-          ContactsLoaded(
-            contacts: [
-              event.contact,
-              ...currentState.contacts,
-            ],
-            hasMore: currentState.hasMore,
-          ),
-        );
-      }
+      emit(
+        ContactsLoaded(
+          contacts: [
+            event.contact,
+            ...currentContacts,
+          ],
+          hasMore: false,
+        ),
+      );
     } catch (e) {
-      emit(ContactsError('Contact save failed: $e'));
+      emit(ContactsError('Add failed: $e'));
+    }
+  }
+
+  // Update Contact
+  Future<void> _onUpdateContact(
+      UpdateContact event,
+      Emitter<ContactsState> emit,
+      ) async {
+    try {
+      await repository.updateContact(event.contact);
+
+      final List<ContactModel> currentContacts =
+      state is ContactsLoaded
+          ? (state as ContactsLoaded).contacts
+          : <ContactModel>[];
+
+      final List<ContactModel> updatedContacts =
+      currentContacts.map((contact) {
+        return contact.id == event.contact.id
+            ? event.contact
+            : contact;
+      }).toList();
+
+      emit(
+        ContactsLoaded(
+          contacts: updatedContacts,
+          hasMore: false,
+        ),
+      );
+    } catch (e) {
+      emit(ContactsError('Update failed: $e'));
+    }
+  }
+
+  // Delete Contact
+  Future<void> _onDeleteContact(
+      DeleteContact event,
+      Emitter<ContactsState> emit,
+      ) async {
+    try {
+      await repository.deleteContact(event.id);
+
+      final List<ContactModel> currentContacts =
+      state is ContactsLoaded
+          ? (state as ContactsLoaded).contacts
+          : <ContactModel>[];
+
+      final List<ContactModel> updatedContacts =
+      currentContacts
+          .where((contact) => contact.id != event.id)
+          .toList();
+
+      emit(
+        ContactsLoaded(
+          contacts: updatedContacts,
+          hasMore: false,
+        ),
+      );
+    } catch (e) {
+      emit(ContactsError('Delete failed: $e'));
     }
   }
 }

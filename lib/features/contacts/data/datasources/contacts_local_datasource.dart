@@ -11,6 +11,7 @@ class ContactsLocalDatasource {
 
   Future<void> saveContacts(List<ContactModel> contacts) async {
     final box = await _box;
+
     await box.put(
       'contacts',
       contacts.map((e) => e.toJson()).toList(),
@@ -22,33 +23,47 @@ class ContactsLocalDatasource {
     final List data = box.get('contacts', defaultValue: []);
 
     return data.map((item) {
-      return ContactModel.fromJson(Map<String, dynamic>.from(item));
+      return ContactModel.fromJson(
+        Map<String, dynamic>.from(item),
+      );
     }).toList();
   }
 
   Future<void> addContact(ContactModel contact) async {
     final box = await _box;
-    final List data = List.from(box.get('contacts', defaultValue: []));
+    final List data = List.from(
+      box.get('contacts', defaultValue: []),
+    );
 
     data.insert(0, contact.toJson());
+
     await box.put('contacts', data);
   }
 
   Future<void> updateContact(ContactModel contact) async {
     final box = await _box;
-    final List data = List.from(box.get('contacts', defaultValue: []));
+    final List data = List.from(
+      box.get('contacts', defaultValue: []),
+    );
 
-    final index = data.indexWhere((item) => item['id'] == contact.id);
+    final index = data.indexWhere(
+          (item) => item['id'] == contact.id,
+    );
 
     if (index != -1) {
       data[index] = contact.toJson();
-      await box.put('contacts', data);
+    } else {
+      data.insert(0, contact.toJson());
     }
+
+    await box.put('contacts', data);
   }
 
   Future<void> deleteContact(int id) async {
     final box = await _box;
-    final List data = List.from(box.get('contacts', defaultValue: []));
+    final List data = List.from(
+      box.get('contacts', defaultValue: []),
+    );
 
     data.removeWhere((item) => item['id'] == id);
 
